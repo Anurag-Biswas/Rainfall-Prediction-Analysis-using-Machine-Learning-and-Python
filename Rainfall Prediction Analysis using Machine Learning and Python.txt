@@ -1,0 +1,93 @@
+
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import LabelEncoder, StandardScaler
+from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
+
+
+# You can download datasets like: 
+# https://www.kaggle.com/datasets/jsphyg/weather-dataset-rattle-package
+
+df = pd.read_csv('weatherAUS.csv')
+print("Dataset Shape:", df.shape)
+print(df.head())
+
+
+# Drop unnecessary columns
+df = df.drop(['Date', 'Location'], axis=1)
+
+# Fill missing values with median or mode
+for column in df.columns:
+    if df[column].dtype == 'object':
+        df[column].fillna(df[column].mode()[0], inplace=True)
+    else:
+        df[column].fillna(df[column].median(), inplace=True)
+
+# Encode categorical columns
+le = LabelEncoder()
+for column in df.select_dtypes(include=['object']).columns:
+    df[column] = le.fit_transform(df[column])
+
+
+X = df.drop('RainTomorrow', axis=1)
+y = df['RainTomorrow']
+
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+
+
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+
+
+# Logistic Regression
+log_model = LogisticRegression(max_iter=1000)
+log_model.fit(X_train, y_train)
+
+# Random Forest
+rf_model = RandomForestClassifier(n_estimators=100, random_state=42)
+rf_model.fit(X_train, y_train)
+
+
+def evaluate_model(model, X_test, y_test, name):
+    y_pred = model.predict(X_test)
+    acc = accuracy_score(y_test, y_pred)
+    print(f"\n🔹 {name} Accuracy: {acc:.2f}")
+    print(confusion_matrix(y_test, y_pred))
+    print(classification_report(y_test, y_pred))
+    return acc
+
+acc_log = evaluate_model(log_model, X_test, y_test, "Logistic Regression")
+acc_rf  = evaluate_model(rf_model, X_test, y_test, "Random Forest")
+
+
+models = ['Logistic Regression', 'Random Forest']
+accuracies = [acc_log, acc_rf]
+
+plt.figure(figsize=(6,4))
+sns.barplot(x=models, y=accuracies, palette='Blues')
+plt.title('Model Accuracy Comparison - Rainfall Prediction')
+plt.ylabel('Accuracy')
+plt.ylim(0, 1)
+plt.show()
+
+# Example input: [MinTemp, MaxTemp, Rainfall, Evaporation, Sunshine, WindGustSpeed, WindSpeed9am, WindSpeed3pm, Humidity9am, Humidity3pm, Pressure9am, Pressure3pm, Cloud9am, Cloud3pm, Temp9am, Temp3pm, RainToday, WindGustDir, WindDir9am, WindDir3pm]
+
+sample_data = np.array([[17.0, 28.9, 0.0, 5.6, 8.2, 39.0, 15.0, 24.0, 65.0, 56.0, 1012.3, 1009.5, 5.0, 4.0, 20.0, 27.0, 0, 5, 7, 6]])
+sample_scaled = scaler.transform(sample_data)
+prediction = rf_model.predict(sample_scaled)
+
+print("\n🌤️ Rainfall Prediction for Tomorrow:")
+if prediction[0] == 1:
+    print("🌧️ It is likely to RAIN tomorrow.")
+else:
+    print("☀️ No rain expected tomorrow.")
